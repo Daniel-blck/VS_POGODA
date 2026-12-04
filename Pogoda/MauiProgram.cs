@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using Pogoda.Services;
 
 namespace Pogoda;
 
@@ -14,6 +15,8 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
+
+		builder.Services.AddSingleton<PogodaSerwis>();
 
 #if DEBUG
 		builder.Logging.AddDebug();
