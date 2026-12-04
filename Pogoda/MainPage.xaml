@@ -1,11 +1,17 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Pogoda.ViewModels"
              x:Class="Pogoda.MainPage"
-             Title="Pogoda">
+             x:DataType="vm:PogodaViewModel"
+             Title="Pogoda w Krakowie">
 
     <VerticalStackLayout Padding="30" Spacing="15">
-        <Label Text="Tu będą dane z API" />
+        <Label Text="{Binding Temperatura, StringFormat='Temperatura: {0} °C'}" FontSize="24" />
+        <Label Text="{Binding Wiatr, StringFormat='Wiatr: {0} km/h'}" FontSize="24" />
+        <Label Text="{Binding Czas, StringFormat='Pomiar: {0}'}" />
+        <ActivityIndicator IsRunning="{Binding IsBusy}" />
+        <Button Text="Odśwież" Command="{Binding OdswiezCommand}" />
     </VerticalStackLayout>
 
 </ContentPage>

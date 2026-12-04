@@ -1,5 +1,6 @@
 ﻿using Microsoft.Extensions.Logging;
 using Pogoda.Services;
+using Pogoda.ViewModels;
 
 namespace Pogoda;
 
@@ -17,6 +18,8 @@ public static class MauiProgram
 			});
 
 		builder.Services.AddSingleton<PogodaSerwis>();
+		builder.Services.AddTransient<PogodaViewModel>();
+		builder.Services.AddTransient<MainPage>();
 
 #if DEBUG
 		builder.Logging.AddDebug();
