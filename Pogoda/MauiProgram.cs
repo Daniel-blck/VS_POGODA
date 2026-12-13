@@ -18,8 +18,11 @@ public static class MauiProgram
 			});
 
 		builder.Services.AddSingleton<PogodaSerwis>();
+		builder.Services.AddSingleton<PowietrzeSerwis>();
 		builder.Services.AddTransient<PogodaViewModel>();
 		builder.Services.AddTransient<MainPage>();
+		builder.Services.AddTransient<ZnaczenieViewModel>();
+		builder.Services.AddTransient<ZnaczeniePage>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

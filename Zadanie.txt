@@ -266,6 +266,269 @@ Prognoza na godziny. Lista godzinowa z Open-Meteo (&hourly=temperature_2m) w Col
 
  
 
- Zrzuty 
+----
+13.12
 
-Na Windows Win+Shift+S, na emulatorze przycisk z aparatem na pasku obok okna. Kliknij w pole niżej i Ctrl+V.
+Zespół robi od zera aplikację „środowisko i miasto”: pobiera dane z publicznego API i wyjaśnia je mieszkańcowi. Dziś: dane z API na ekranie i obsługa błędów. Za tydzień: dokończenie, pokaz 5 minut, oddanie. 
+
+Aplikacja ma co najmniej dwie strony: 
+
+dane z API: lista albo widok bieżących wartości (np. stacje i indeks jakości powietrza, pogoda godzinowa, UV); 
+
+„co to znaczy”: porównanie z progiem i rada dla mieszkańca (np. PM10 powyżej normy dobowej 50 µg/m³: „ogranicz spacery i nie wietrz”). Ta strona jest obowiązkowa. 
+
+Ocena (10 pkt): dane z API 4 (w tym strona „co to znaczy”), obsługa błędów 2, pokaz 2, wkład każdej osoby 2 (commity z jej inicjałami i odpowiedź na pytanie o jej fragment). 
+
+ 
+
+NOWE POJĘCIA 
+
+API: adres w internecie, który zamiast strony zwraca dane, najczęściej w JSON (tekst z polami i wartościami). 
+
+HttpClient: wysyła zapytanie pod adres. GetFromJsonAsync<T> od razu zamienia odpowiedź na obiekt typu T. 
+
+Rekord pod JSON: klasa z polami odpowiedzi. JsonPropertyName podaje nazwę pola z JSON, gdy różni się od nazwy w C#. 
+
+IsBusy: pole ViewModelu, które mówi, że trwa pobieranie. Na stronie kręci się wtedy kółko (ActivityIndicator). 
+
+Więcej: MAUI w pigułce, rozdział 11 (tam też gotowe rekordy dla każdego API z tabeli). 
+
+ Git w zespole 
+
+Jedno repozytorium dla całego zespołu. 
+
+Commit po każdym kroku. Na początku inicjały osoby, która napisała zmianę: [JK] Rekord pod odpowiedź. 
+
+ Część A · cel na dziś: dane na ekranie 
+
+0 
+
+Nowy projekt 
+
+Plik → Nowy → Projekt → Aplikacja .NET MAUI, nazwa bez polskich znaków, folder w C:\PUM, .NET 9. 
+
+Git → Utwórz repozytorium Git. Pierwszy commit: [JK] Nowy projekt. 
+
+Zostawcie szablon, a w MainPage zróbcie miejsce na dane (np. Label albo CollectionView). 
+
+1 
+
+Odpowiedź w przeglądarce 
+
+API 
+
+adres (Kraków) 
+
+co daje 
+
+Open-Meteo, powietrze 
+
+https://air-quality-api.open-meteo.com/v1/air-quality?latitude=50.06&longitude=19.94&current=pm10,pm2_5,european_aqi,uv_index&timezone=Europe/Warsaw 
+
+PM10, PM2.5, indeks europejski, UV 
+
+Open-Meteo, pogoda 
+
+https://api.open-meteo.com/v1/forecast?latitude=50.06&longitude=19.94&current=temperature_2m,wind_speed_10m&timezone=Europe/Warsaw 
+
+temperatura, wiatr; z &hourly=… na godziny 
+
+GIOŚ, indeks 
+
+https://api.gios.gov.pl/pjp-api/v1/rest/aqindex/getIndex/400 
+
+polski indeks dla stacji (400: al. Krasińskiego) 
+
+GIOŚ, stacje 
+
+https://api.gios.gov.pl/pjp-api/v1/rest/station/findAll?size=500 
+
+wszystkie stacje w Polsce 
+
+NBP (zapas) 
+
+https://api.nbp.pl/api/exchangerates/rates/a/eur/?format=json 
+
+kurs euro 
+
+Otwórzcie adres swojego API w przeglądarce. Gdy odpowiedź jest jedną długą linią, włączcie u góry strony ładne formatowanie (pole z ptaszkiem w Edge i Chrome). Wpiszcie na tej karcie 2-4 pola, które pokażecie. 
+
+Inne miasto: zmieńcie latitude i longitude (z kropką) albo numer stacji GIOŚ z listy stacji. 
+
+ 
+
+Open-Meteo: wartości w „current”, jednostki w „current_units” 
+
+ 
+
+GIOŚ: nazwy pól po polsku, ze spacjami (fragment) 
+
+Pola, które pokazujemy (nazwa w JSON → typ) 
+
+ 
+
+2 
+
+Rekord pod JSON 
+
+Nowy folder Models, plik z rekordem. Opisujecie tylko pola, których używacie. Obiekt w obiekcie (np. current w Open-Meteo) to osobny rekord. 
+
+Nazwę pola kopiujcie z przeglądarki. Pole, które bywa null albo którego czasem nie ma, dostaje typ ze znakiem zapytania (double?, string?). 
+
+using System.Text.Json.Serialization; 
+
+  
+
+// odpowiedź: {"current": {"pm10": 194.4, "european_aqi": 112, ...}, ...} 
+
+public record OdpowiedzPowietrze( 
+
+    [property: JsonPropertyName("current")] PowietrzeTeraz Teraz); 
+
+  
+
+public record PowietrzeTeraz( 
+
+    [property: JsonPropertyName("pm10")] double? Pm10 
+
+    // » pozostałe Wasze pola: JsonPropertyName z nazwą z odpowiedzi, typ jak w odpowiedzi 
+
+); 
+
+3 
+
+Serwis z HttpClient 
+
+using System.Net.Http.Json; 
+
+  
+
+public class PowietrzeSerwis 
+
+{ 
+
+    private readonly HttpClient _http = new() 
+
+    { 
+
+        BaseAddress = new Uri("https://air-quality-api.open-meteo.com/"), 
+
+        Timeout = TimeSpan.FromSeconds(10), 
+
+    }; 
+
+  
+
+    public Task<OdpowiedzPowietrze?> PobierzAsync() => 
+
+        _http.GetFromJsonAsync<OdpowiedzPowietrze>("v1/air-quality?latitude=50.06&..."); 
+
+} 
+
+  
+
+// MauiProgram.cs 
+
+// » serwis jako singleton, ViewModel i strona jak w L5 (AddSingleton / AddTransient) 
+
+4 
+
+ViewModel i strona: dane na ekranie 
+
+[ObservableProperty] 
+
+[NotifyCanExecuteChangedFor(nameof(OdswiezCommand))] 
+
+private bool _isBusy; 
+
+  
+
+[RelayCommand(CanExecute = nameof(MoznaPobrac))] 
+
+private async Task Odswiez() 
+
+{ 
+
+    IsBusy = true; 
+
+    try 
+
+    { 
+
+        var dane = await _serwis.PobierzAsync(); 
+
+        // » wartości z dane do pól ViewModelu, np. Pm10 = dane?.Teraz.Pm10 
+
+    } 
+
+    finally 
+
+    { 
+
+        IsBusy = false;          // wykona się zawsze, także po błędzie 
+
+    } 
+
+} 
+
+// » MoznaPobrac(): zwraca !IsBusy 
+
+Na stronie: przycisk „Odśwież” z Command, etykiety z wiązaniami do pól ViewModelu i ActivityIndicator z IsRunning="{Binding IsBusy}". 
+
+Pobierzcie dane raz przy wejściu na stronę (OnAppearing), a potem przyciskiem. 
+
+5 
+
+Błędy: brak sieci, zła odpowiedź, długie czekanie 
+
+Przed pobieraniem: Connectivity.Current.NetworkAccess != NetworkAccess.Internet → komunikat „Brak internetu” i return. 
+
+Do try dopiszcie catch (HttpRequestException) (serwer odpowiedział błędem albo nie ma połączenia) i catch (TaskCanceledException) (minął Timeout). W każdym komunikat po ludzku. 
+
+Gotowy wzór jest w pigułce, rozdział 11, „Ładowanie i błędy w ViewModelu”. 
+
+6 
+
+Commit i kopia 
+
+Commit ze wszystkimi zmianami. 
+
+Na koniec zajęć zip (bez bin i obj, z .git) do zadania Hackathon: kopia w Teams. Komputery w sali są czyszczone, a za tydzień zaczynacie od tej kopii. Pracujecie w domu? Wrzućcie nowszy zip do tego samego zadania. 
+
+NIE DZIAŁA? 
+
+Pola mają null albo 0: nazwa w JsonPropertyName inna niż w odpowiedzi (podkreślenie, spacja, polski znak, wielkość liter). Skopiujcie ją z przeglądarki. 
+
+JsonException: typ się nie zgadza, np. liczba w cudzysłowie (to tekst) albo null w polu int. Zmieńcie typ na string albo int?. 
+
+GIOŚ zwraca tylko 20 stacji: lista jest podzielona na strony. Dopiszcie ?size=500. 
+
+Okno zamarza na czas pobierania: .Result albo .Wait() zamiast await. 
+
+Na Windows działa, na emulatorze brak sieci: uruchomcie emulator od nowa (Cold Boot w Android Device Manager). 
+
+double.Parse("50.06") rzuca wyjątek: w polskich ustawieniach liczba ma przecinek. Dopiszcie CultureInfo.InvariantCulture. 
+
+ Plan na za tydzień 
+
+Strona „co to znaczy”: jaki próg, jaka rada, skąd próg 
+
+ 
+
+Co zostało do zrobienia 
+
+ 
+
+ Część B · poziom wyżej 
+
+Gdy dane są na ekranie i błędy obsłużone. W dowolnej kolejności, każde z osobnym commitem. 
+
+Kolor według progu. Wartość jest zielona, żółta albo czerwona zależnie od normy (właściwość z kolorem w ViewModelu albo konwerter). Pytanie: Gdzie trzymacie progi i dlaczego tam? 
+
+Najbliższe miejsce. Lokalizacja z L8 (Geolocation) → współrzędne do Open-Meteo albo najbliższa stacja z listy GIOŚ. Pytanie: Co pokaże aplikacja, gdy użytkownik odmówi lokalizacji? 
+
+Ostatni wynik bez sieci. Zapamiętajcie ostatnią odpowiedź (Preferences albo SQLite) i pokażcie ją z datą, gdy nie ma internetu. Pytanie: Skąd użytkownik wie, że dane nie są aktualne? 
+
+Pociągnij, aby odświeżyć. RefreshView wokół zawartości strony, z własnym polem w IsRefreshing i komendą, która woła to samo pobieranie. Pytanie: Dlaczego RefreshView nie dostaje po prostu IsBusy i komendy „Odśwież”? 
+
+Prognoza na godziny. Lista godzinowa z Open-Meteo (&hourly=temperature_2m) w CollectionView. Pytanie: Jak połączyć dwie osobne listy z odpowiedzi, czasy i wartości, w jeden wiersz? 
